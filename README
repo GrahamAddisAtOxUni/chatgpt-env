@@ -1,1 +1,70 @@
-Here to be read
+# pd_macro_dsl
+
+A tiny domain-specific language implemented with Rust macros for building audio patches in a style inspired by Pure Data.
+
+## Why
+
+Pure Data lets you think in small graph nodes (`osc~`, `*~`, `+~`, `dac~`).
+This crate mirrors that workflow in Rust through declarative macros.
+
+## Example
+
+```rust
+use pd_macro_dsl::pd_patch;
+
+let patch = pd_patch! {
+    osc("carrier", 440.0);
+    osc("lfo", 2.0);
+    mul("am", "carrier", "lfo");
+    out("am");
+};
+
+let audio = patch.render(1.0, 48_000);
+assert_eq!(audio.len(), 48_000);
+```
+
+## Nested call support
+
+Nested expressions are supported inside `out(...)` and `let(...)` statements.
+
+```rust
+use pd_macro_dsl::pd_patch;
+
+let patch = pd_patch! {
+    const("base", 1.0);
+    out(add(ref("base"), mul(const(0.5), const(0.5))));
+};
+
+let audio = patch.render(0.1, 48_000);
+assert!(audio.iter().all(|x| (*x - 1.25).abs() < f32::EPSILON));
+```
+
+Another nested example with oscillators:
+
+```rust
+let patch = pd_patch! {
+    out(mul(osc(220.0), add(const(0.5), osc(1.0))));
+};
+```
+
+## Available DSL statements
+
+- `const("name", value)`
+- `osc("name", frequency_hz)`
+- `noise("name")`
+- `add("name", "a", "b")`
+- `mul("name", "a", "b")`
+- `let("name", <nested-expr>)`
+- `out("name")`
+- `out(<nested-expr>)`
+
+Nested expression forms:
+
+- `const(value)`
+- `ref("name")`
+- `osc(frequency_hz)`
+- `noise()`
+- `add(<expr>, <expr>)`
+- `mul(<expr>, <expr>)`
+
+Statements are processed sequentially each sample, so symbols should be defined before they are referenced.
